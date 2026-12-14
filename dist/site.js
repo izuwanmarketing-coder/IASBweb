@@ -446,3 +446,70 @@
     window.IASBSite.loadManagedData().catch(() => {});
   }
 })();
+
+// Optional first-party event names only. Never forward an enquiry URL or form value.
+(function () {
+  "use strict";
+  if (location.hostname !== "izuwanautomobile.com" && location.hostname !== "www.izuwanautomobile.com") return;
+  if (window.IASB_PREVIEW || navigator.globalPrivacyControl || !document.querySelector("footer")) return;
+  const page = location.pathname.replace(/\.html$/, "").replace(/^\/index$/, "/");
+  if (!/^\/(about|calculator|car|contact|events|find-car|inventory|model-guides|news|otr|privacy|select-programme|terms)?$/.test(page)) return;
+  const id = "G-8QDLRMFJVF";
+  const key = "iasb-analytics-choice-v1";
+  let choice;
+  try { choice = localStorage.getItem(key); } catch { return; }
+  let active = false;
+  function start() {
+    if (active) return;
+    active = true;
+    const url = new URL(page, location.origin);
+    const carId = new URLSearchParams(location.search).get("id");
+    if (page === "/car" && /^\d{1,10}$/.test(carId)) url.searchParams.set("id", carId);
+    let referrer = "";
+    try { referrer = new URL(document.referrer).origin + "/"; } catch {}
+    window.dataLayer = window.dataLayer || [];
+    function tag() { window.dataLayer.push(arguments); }
+    tag("js", new Date());
+    tag("config", id, {
+      page_location: url.href, page_referrer: referrer, page_title: document.title,
+      allow_google_signals: false, allow_ad_personalization_signals: false
+    });
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+    script.referrerPolicy = "origin";
+    document.head.appendChild(script);
+    document.addEventListener("click", event => {
+      const link = event.target.closest?.("a[href]");
+      if (!link) return;
+      const host = link.hostname;
+      let action;
+      if (link.protocol === "tel:") action = "phone_click";
+      else if (/^(wa\.me|(?:api\.|web\.)?whatsapp\.com)$/.test(host)) action = "whatsapp_click";
+      else if (/^(www\.)?waze\.com$/.test(host) || host === "maps.app.goo.gl" ||
+        (host === "www.google.com" && link.pathname.startsWith("/maps"))) action = "directions_click";
+      if (action) tag("event", action, { send_to: id });
+    }, true);
+  }
+  if (choice === "yes") start();
+  if (choice && page !== "/privacy") return;
+  const note = document.createElement("aside");
+  note.setAttribute("aria-label", "Pilihan analitik");
+  note.style.cssText = "background:#12171e;color:white;font:14px/1.5 system-ui;padding:16px 5%;text-align:center";
+  note.innerHTML = '<span>Benarkan kuki Google Analytics untuk mengukur lawatan dan klik seperti WhatsApp? <a style="color:inherit;text-decoration:underline" href="/privacy">Privasi</a></span> ';
+  for (const [value, label] of [["yes", "Benarkan"], ["no", "Tolak"]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.style.cssText = "margin:4px;padding:10px 14px;border:1px solid white;border-radius:8px;color:white;background:transparent;cursor:pointer";
+    button.setAttribute("aria-pressed", String(choice === value));
+    button.onclick = () => {
+      try { localStorage.setItem(key, value); } catch { note.remove(); return; }
+      note.remove();
+      if (value === "yes") start();
+      else if (active) { window["ga-disable-" + id] = true; location.reload(); }
+    };
+    note.appendChild(button);
+  }
+  document.querySelector("footer").before(note);
+})();

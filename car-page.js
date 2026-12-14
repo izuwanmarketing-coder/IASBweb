@@ -96,7 +96,7 @@
       return `<div class="car-detail-placeholder"><span>IA</span><p>Foto unit sedang dikemas kini.<br>Minta set foto sebenar daripada advisor.</p></div>`;
     }
     return `<button class="car-main-image-button" id="openCarImage" type="button" aria-label="Buka galeri ${safeText(title)} dalam skrin penuh">
-        <img class="car-main-image" id="carMainImage" src="${safeText(photos[0])}" alt="${safeText(title)}, gambar 1 daripada ${photos.length}">
+        <img class="car-main-image" id="carMainImage" fetchpriority="high" src="${safeText(photos[0])}" alt="${safeText(title)}, gambar 1 daripada ${photos.length}">
         <span class="car-image-expand">Lihat gambar penuh</span>
       </button>
       ${photos.length > 1 ? `<div class="car-thumbs" aria-label="Pilihan gambar">${photos.map((src, index) => `<button type="button" data-car-thumb-index="${index}" aria-pressed="${index === 0}" class="${index === 0 ? "active" : ""}" aria-label="Lihat gambar ${index + 1} daripada ${photos.length}"><img src="${safeText(src)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}`;
@@ -164,7 +164,19 @@
   }
 
   function render(car, allCars) {
+    document.getElementById("vehicleSchema")?.remove();
+    document.querySelector('link[rel="canonical"]')?.remove();
+    const stable = Boolean(car && requestedId && String(car.id) === requestedId);
+    document.querySelector('meta[name="robots"]').content = stable ? "index, follow" : "noindex, follow";
     if (!car) return notFound();
+    const origin = "https://izuwanautomobile.com";
+    const unitUrl = stable ? origin + "/car?id=" + encodeURIComponent(requestedId) : origin + "/inventory";
+    if (stable) {
+      const canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      canonical.href = unitUrl;
+      document.head.appendChild(canonical);
+    }
     const detailLine = [car.year, car.grade, car.variant].filter(Boolean).join(" · ") || "Japan reconditioned unit";
     const title = `${car.brand || ""} ${car.model || ""}`.trim() || "Izuwan ready stock";
     const photos = window.IASBCards.mediaUrls(car);
@@ -174,8 +186,15 @@
     const defaultDownpayment = Math.round((Number(car.price) || 0) * assumptions.depositPct / 100);
     const updated = formatUpdated(car.updated_at || car.created_at);
     const state = statusInfo(car.status);
-    const whatsappMessage = `[Car Detail Page] Hai, saya berminat dengan ${title}${detailLine ? ` (${detailLine})` : ""}. Boleh share details dan availability terkini? https://izuwanautomobile.com/car${window.location.search}`;
-    document.title = `${title} | Izuwan Automobile`;
+    const whatsappMessage = `[Car Detail Page] Hai, saya berminat dengan ${title}${detailLine ? ` (${detailLine})` : ""}. Boleh share details dan availability terkini? ${unitUrl}`;
+    const unitName = [title, car.variant, car.year].filter(Boolean).join(" ");
+    const details = [mileageText(car.mileage), car.grade && "Gred " + car.grade].filter(Boolean);
+    const description = [unitName, ...details, "Semak status dan harga terkini dengan Izuwan Automobile sebelum lawatan."].join(" · ");
+    document.title = unitName + " | Izuwan Automobile";
+    document.querySelector('meta[name="description"]').content = description;
+    document.querySelector('meta[property="og:title"]').content = document.title;
+    document.querySelector('meta[property="og:description"]').content = description;
+    document.querySelector('meta[property="og:url"]').content = unitUrl;
     const breadcrumb = document.getElementById("breadcrumbCar");
     if (breadcrumb) breadcrumb.textContent = title;
 
@@ -187,24 +206,33 @@
       og.setAttribute("content", headImage);
     }
     const ldScript = document.createElement("script");
+    ldScript.id = "vehicleSchema";
     ldScript.type = "application/ld+json";
     ldScript.textContent = JSON.stringify({
       "@context": "https://schema.org",
+      "@graph": [{
       "@type": "Car",
-      name: title,
+      url: unitUrl,
+      name: unitName,
       brand: { "@type": "Brand", name: car.brand || "" },
       model: car.model || "",
       vehicleModelDate: car.year ? String(car.year) : undefined,
-      mileage: Number(car.mileage) > 0 ? { "@type": "QuantitativeValue", value: Number(car.mileage), unitCode: "KMT" } : undefined,
+      mileageFromOdometer: Number(car.mileage) > 0 ? { "@type": "QuantitativeValue", value: Number(car.mileage), unitCode: "KMT" } : undefined,
       color: car.exterior_color || undefined,
       vehicleTransmission: car.transmission || undefined,
-      fuelType: car.engine || undefined,
       image: photos.slice(0, 6),
-      offers: validPrice
+      offers: validPrice && ["sold", "available"].includes(state.key)
         ? { "@type": "Offer", price: Number(car.price), priceCurrency: "MYR", availability: state.key === "sold" ? "https://schema.org/SoldOut" : "https://schema.org/InStock", itemCondition: "https://schema.org/UsedCondition" }
         : undefined
+      }, {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Inventory", item: origin + "/inventory" },
+          { "@type": "ListItem", position: 2, name: title, item: unitUrl }
+        ]
+      }]
     });
-    document.head.appendChild(ldScript);
+    if (stable) document.head.appendChild(ldScript);
 
     const specs = [
       specRow("Year", car.year),
@@ -373,7 +401,7 @@
       event.preventDefault();
       const date = document.getElementById("viewingDate").value || "Flexible date";
       const time = document.getElementById("viewingTime").value;
-      const message = `[Viewing Request] Hai Izuwan, saya nak book viewing untuk ${title} (${detailLine}). Preferred date/time: ${date}, ${time}. https://izuwanautomobile.com/car${window.location.search}`;
+      const message = `[Viewing Request] Hai Izuwan, saya nak book viewing untuk ${title} (${detailLine}). Preferred date/time: ${date}, ${time}. ${unitUrl}`;
       window.IASBLeadTracker?.track("viewing_request", { car_id: car.id, car_name: title, metadata: { date, time } });
       window.open(window.IASBSite.whatsappUrl(message), "_blank", "noopener");
     });
