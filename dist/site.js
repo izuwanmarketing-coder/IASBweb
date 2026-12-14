@@ -461,6 +461,13 @@
   let active = false;
   function start() {
     if (active) return;
+    // The tag can reconstruct query strings. Allow only known public routes.
+    function safeRoute(u) {
+      if (!u.search) return true;
+      return (/^\/car(?:\.html)?$/.test(u.pathname) && /^\?id=\d{1,10}$/.test(u.search))
+        || (/^\/inventory(?:\.html)?$/.test(u.pathname) && /^\?search=(Alphard|Vellfire|Harrier|Prado)$/.test(u.search));
+    }
+    if (!safeRoute(location) || (document.referrer && !safeRoute(new URL(document.referrer)))) return;
     active = true;
     const url = new URL(page, location.origin);
     const carId = new URLSearchParams(location.search).get("id");
@@ -469,11 +476,16 @@
     try { referrer = new URL(document.referrer).origin + "/"; } catch {}
     window.dataLayer = window.dataLayer || [];
     function tag() { window.dataLayer.push(arguments); }
+    tag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
     tag("js", new Date());
+    const fields = { page_location: url.href, page_referrer: referrer, page_title: document.title };
+    tag("set", fields);
     tag("config", id, {
-      page_location: url.href, page_referrer: referrer, page_title: document.title,
+      send_page_view: false,
+      ...fields,
       allow_google_signals: false, allow_ad_personalization_signals: false
     });
+    tag("event", "page_view", { ...fields, send_to: id });
     const script = document.createElement("script");
     script.async = true;
     script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
@@ -488,7 +500,7 @@
       else if (/^(wa\.me|(?:api\.|web\.)?whatsapp\.com)$/.test(host)) action = "whatsapp_click";
       else if (/^(www\.)?waze\.com$/.test(host) || host === "maps.app.goo.gl" ||
         (host === "www.google.com" && link.pathname.startsWith("/maps"))) action = "directions_click";
-      if (action) tag("event", action, { send_to: id });
+      if (action && safeRoute(location)) tag("event", action, { ...fields, send_to: id });
     }, true);
   }
   if (choice === "yes") start();
