@@ -161,6 +161,24 @@
     });
   }
 
+  // Match the card order without loading the next galleries or relying on a button click.
+  function remainingLinks(filtered, displayed) {
+    const seen = new Set(displayed.map(car => String(car.id)));
+    const links = [];
+    for (const car of filtered.slice(displayed.length)) {
+      if (!car.id || !car.model || !isActiveUnit(car) || seen.has(String(car.id))) continue;
+      seen.add(String(car.id));
+      const name = [car.brand, car.model, car.variant, car.year].filter(Boolean).join(" ");
+      const label = [name, window.IASBCards.statusInfo(car.status).label, car.location].filter(Boolean).join(" · ");
+      links.push(`<li><a href="/car?id=${encodeURIComponent(car.id)}" style="display:block;padding:12px 0;text-decoration:underline;overflow-wrap:anywhere">${window.IASBCards.safeText(label)}</a></li>`);
+    }
+    if (!links.length) return "";
+    return `<details class="inventory-quick-links" style="grid-column:1/-1;min-width:0;border-top:1px solid var(--line)">
+      <summary style="cursor:pointer;padding:16px 0;font-weight:600">Lihat senarai ringkas ${links.length} unit lain</summary>
+      <ul style="list-style:none;margin:0;padding:0">${links.join("")}</ul>
+    </details>`;
+  }
+
   function render() {
     rememberFilters();
     if (inventoryLoading && !cars.length) {
@@ -210,7 +228,7 @@
     const renderer = window.IASBCards.renderCard;
     $("carGrid").innerHTML = filtered.length
       ? displayed.map(car => renderer(car, { hrefBase: "car.html" })).join("") + (filtered.length > displayed.length
-        ? `<button class="inventory-load-more" type="button" data-load-more>Tunjuk lagi ${Math.min(12, filtered.length - displayed.length)} unit</button>`
+        ? `<button class="inventory-load-more" type="button" data-load-more>Tunjuk lagi ${Math.min(12, filtered.length - displayed.length)} unit</button>` + remainingLinks(filtered, displayed)
         : "")
       : `<div class="empty-state">
           <strong>Tiada stok sepadan</strong>
