@@ -37,6 +37,16 @@
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("ms-MY", { day: "numeric", month: "short", year: "numeric" });
   }
 
+  function stockDateLabel(car) {
+    // Sheet updated_at is generated at fetch time, not a stock verification date.
+    if (car.inventory_source === "google-sheet") {
+      const match = /^PRICELIST (\d{2}\.\d{2}\.\d{4})$/.exec(car.campaign_tag || "");
+      return match ? "Senarai harga " + match[1] : "";
+    }
+    const date = formatUpdated(car.updated_at || car.created_at);
+    return date ? "Dikemas kini " + date : "";
+  }
+
   function photosFor(car) {
     const urls = [];
     if (car.image_url) urls.push(car.image_url);
@@ -48,6 +58,12 @@
     const list = (managedCars || []).map((car, index) => ({ ...car, _sourceIndex: car._sourceIndex ?? index }));
     if (requestedId) {
       const managed = list.find(car => String(car.id) === String(requestedId));
+      // Old links can predate assignment of a managed ID. Never match on model or position.
+      if (!managed && requestedId.startsWith("sheet:") && requestedId.length > 6) {
+        const matches = list.filter(car => /^\d+$/.test(String(car.id)) &&
+          car.chassis_no && "sheet:" + String(car.chassis_no).replace(/\s+/g, "").toUpperCase() === requestedId);
+        if (matches.length === 1) return { car: matches[0], allCars: list };
+      }
       return { car: managed || null, allCars: list };
     }
     if (requestedSource !== null && requestedSource !== "") {
@@ -83,10 +99,14 @@
   }
 
   function notFound() {
+    document.title = "Unit tidak ditemui | Izuwan Automobile";
+    document.querySelector('meta[property="og:title"]').content = document.title;
+    document.querySelector('meta[property="og:url"]').content = "https://izuwanautomobile.com/inventory";
     root.innerHTML = `<div class="inventory-state">
       <span>STOCK UPDATE</span>
-      <h2>Unit ini mungkin sudah dikemaskini.</h2>
-      <p>Inventory bergerak cepat. WhatsApp team Izuwan untuk confirm availability dan pilihan yang paling latest.</p>
+      <h1>Unit tidak ditemui</h1>
+      <p>Semak pilihan lain atau hubungi kami untuk menyemak status unit ini.</p>
+      <a href="/inventory">Lihat kereta lain</a>
       <a href="${window.IASBSite.whatsappUrl("[Car Detail Page] Hai, saya nak semak availability ready stock terkini Izuwan Automobile.")}" target="_blank" rel="noopener">WhatsApp Izuwan Automobile</a>
     </div>`;
   }
@@ -166,11 +186,11 @@
   function render(car, allCars) {
     document.getElementById("vehicleSchema")?.remove();
     document.querySelector('link[rel="canonical"]')?.remove();
-    const stable = Boolean(car && requestedId && String(car.id) === requestedId);
+    const stable = Boolean(car && requestedId && car.id);
     document.querySelector('meta[name="robots"]').content = stable ? "index, follow" : "noindex, follow";
     if (!car) return notFound();
     const origin = "https://izuwanautomobile.com";
-    const unitUrl = stable ? origin + "/car?id=" + encodeURIComponent(requestedId) : origin + "/inventory";
+    const unitUrl = stable ? origin + "/car?id=" + encodeURIComponent(car.id) : origin + "/inventory";
     if (stable) {
       const canonical = document.createElement("link");
       canonical.rel = "canonical";
@@ -184,7 +204,7 @@
     const monthly = validPrice ? paymentEstimate(car.price) : 0;
     const assumptions = window.IASBSite?.financeAssumptions() || { depositPct: 10, years: 9, rate: 3.2 };
     const defaultDownpayment = Math.round((Number(car.price) || 0) * assumptions.depositPct / 100);
-    const updated = formatUpdated(car.updated_at || car.created_at);
+    const updated = stockDateLabel(car);
     const state = statusInfo(car.status);
     const whatsappMessage = `[Car Detail Page] Hai, saya berminat dengan ${title}${detailLine ? ` (${detailLine})` : ""}. Boleh share details dan availability terkini? ${unitUrl}`;
     const unitName = [title, car.variant, car.year].filter(Boolean).join(" ");
@@ -252,7 +272,7 @@
       <article class="car-detail-panel">
         <small class="car-status-line">
           <b class="stock-status status-${state.key}"><i aria-hidden="true"></i>${safeText(state.label)}</b>
-          <span>${safeText(car.location || "Izuwan Automobile")}${updated ? ` · Dikemas kini ${safeText(updated)}` : ""}</span>
+          <span>${safeText(car.location || "Izuwan Automobile")}${updated ? ` · ${safeText(updated)}` : ""}</span>
           ${gradeChip(car.grade)}
         </small>
         <h1>${safeText(title)}</h1>
