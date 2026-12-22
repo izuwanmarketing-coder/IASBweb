@@ -225,6 +225,24 @@
     $("activeFilterChips").innerHTML = chips.map(([key, label]) => `<button type="button" data-clear-filter="${key}" aria-label="Buang filter ${window.IASBCards.safeText(label)}">${window.IASBCards.safeText(label)} <span aria-hidden="true">×</span></button>`).join("");
     $("activeFilterChips").classList.toggle("hidden", !chips.length);
     const displayed = filtered.slice(0, visibleLimit);
+    // Only predefined model names may enter an outbound message.
+    const model = ["Alphard", "Vellfire", "Harrier", "Prado", "GR86", "Civic Type R", "Civic FL1"]
+      .find(name => name.toLowerCase() === searchTerm.trim().toLowerCase());
+    const enquiry = model
+      ? `[Inventory Page] Hai, saya sedang mencari ${model}. Boleh kongsi pilihan varian, harga dan lokasi unit yang tersedia?`
+      : "[Inventory Page] Hai, saya cari kereta dengan spesifikasi tertentu. Boleh bantu semak?";
+    const modelLink = $("modelEnquiry");
+    const link = modelLink?.querySelector("a");
+    if (link) {
+      modelLink.hidden = !(model && filtered.length);
+      if (!modelLink.hidden) {
+        link.href = window.IASBSite.whatsappUrl(enquiry);
+        link.textContent = `Tanya tentang pilihan ${model} di WhatsApp ↗`;
+      } else {
+        link.removeAttribute("href");
+        link.textContent = "";
+      }
+    }
     const renderer = window.IASBCards.renderCard;
     $("carGrid").innerHTML = filtered.length
       ? displayed.map(car => renderer(car, { hrefBase: "car.html" })).join("") + (filtered.length > displayed.length
@@ -232,11 +250,11 @@
         : "")
       : `<div class="empty-state">
           <strong>Tiada stok sepadan</strong>
-          <span>Filter ini yang buat hasil kosong: ${window.IASBCards.safeText(chips.map(([, label]) => label).join(", ") || "tiada")}. Cuba buang filter, atau beritahu kami spesifikasi yang anda cari.</span>
+          <span>Tiada padanan untuk ${window.IASBCards.safeText(chips.map(([, label]) => label).join(", ") || "tiada")}. Cuba carian lain atau tanya kami tentang pilihan yang tersedia.</span>
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
-            <button type="button" class="filter" data-clear-all>Buang semua filter</button>
-            <a class="filter" style="background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:none" href="${window.IASBSite.whatsappUrl("[Inventory Page] Hai, saya cari kereta dengan spesifikasi tertentu. Boleh bantu semak?")}" target="_blank" rel="noopener">Tanya advisor</a>
-            <a class="filter" style="text-decoration:none" href="find-car.html">Find My Car</a>
+            <button type="button" class="filter" data-clear-all>Lihat semua kereta</button>
+            <a class="filter" style="background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:none" href="${window.IASBSite.whatsappUrl(enquiry)}" target="_blank" rel="noopener">Tanya advisor</a>
+            <a class="filter" style="text-decoration:none" href="/find-car">Find My Car</a>
           </div>
         </div>`;
 
