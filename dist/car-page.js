@@ -95,7 +95,7 @@
 
   function gradeChip(grade) {
     if (!grade) return "";
-    return `<button type="button" class="grade-chip" id="gradeChip" aria-haspopup="dialog" title="Apakah maksud grade ini?">Gred ${safeText(grade)} <span aria-hidden="true">?</span></button>`;
+    return `<button type="button" class="grade-chip" id="gradeChip" aria-haspopup="dialog" title="Bagaimana cara menyemak gred ini?">Gred ${safeText(grade)} <span aria-hidden="true">?</span></button>`;
   }
 
   function notFound() {
@@ -126,7 +126,7 @@
     /* Structured "Kenapa unit ini" — auto-composed from real fields only (spec §3.2). */
     const lines = [];
     const name = `${car.brand || ""} ${car.model || ""}`.trim();
-    if (car.grade) lines.push(`Auction grade ${safeText(car.grade)} merekodkan keadaan unit ketika dinilai di Jepun.`);
+    if (car.grade) lines.push(`Gred yang disenaraikan ialah ${safeText(car.grade)}. Minta laporan lelong untuk menyemak catatan pemeriksa.`);
     if (Number(car.mileage) > 0 && car.year) {
       const age = Math.max(1, new Date().getFullYear() - Number(car.year));
       const perYear = Math.round(Number(car.mileage) / age);
@@ -141,23 +141,23 @@
     return `<div class="car-story"><span class="eyebrow">KENAPA UNIT INI</span><p>${lines.join(" ")}</p></div>`;
   }
 
-  function evidenceStrip(car, title) {
+  function evidenceStrip(car, title, unitUrl) {
     const auction = car.auction_report
       ? { cls: "verified", tag: "AVAILABLE", text: "Laporan lelongan tersedia untuk semakan bersama advisor." }
       : { cls: "confirm", tag: "PENGESAHAN", text: "Status laporan belum dinyatakan. Minta advisor semak untuk anda." };
     const mileage = car.mileage_verified && mileageText(car.mileage)
       ? { cls: "verified", tag: "VERIFIED", text: `${mileageText(car.mileage)} ditandakan telah disahkan.` }
       : { cls: "confirm", tag: "PENGESAHAN", text: mileageText(car.mileage) ? "Mileage dipaparkan; minta pengesahan advisor." : "Mileage akan disahkan bersama advisor." };
-    const grade = car.grade_verified
-      ? { cls: "verified", tag: "VERIFIED", text: `Gred ${safeText(car.grade || "unit")} direkodkan daripada laporan asal.` }
-      : { cls: "confirm", tag: "PENGESAHAN", text: "Keadaan akhir dan grade disahkan bersama advisor sebelum deposit." };
+    const grade = car.grade_verified === true && car.grade
+      ? { cls: "verified", tag: "VERIFIED", text: `Gred ${car.grade} ditandakan sebagai disahkan dalam rekod unit.` }
+      : { cls: "confirm", tag: "PENGESAHAN", text: "Minta laporan lelong dan semak keadaan semasa unit sebelum membayar deposit." };
     return `<section class="car-confidence-strip" aria-label="Bukti keadaan unit">
       <article class="${auction.cls}"><small>${auction.tag}</small><strong>Auction report</strong><span>${safeText(auction.text)}</span></article>
       <article class="${mileage.cls}"><small>${mileage.tag}</small><strong>Mileage</strong><span>${safeText(mileage.text)}</span></article>
       <article class="${grade.cls}"><small>${grade.tag}</small><strong>Grade & condition</strong><span>${safeText(grade.text)}</span></article>
     </section>
     <div class="evidence-cta">
-      <a href="${window.IASBSite.whatsappUrl(`[Car Detail Page] Hai, boleh share auction sheet / report untuk ${title}?`)}" target="_blank" rel="noopener" data-lead-action="car_sheet_request" data-car-id="${safeText(car.id || "")}" data-car-name="${safeText(title)}">Minta auction sheet melalui WhatsApp</a>
+      <a href="${window.IASBSite.whatsappUrl(`[Car Detail Page] Hai, boleh kongsikan laporan lelong untuk ${title}? ${unitUrl}`)}" target="_blank" rel="noopener" data-lead-action="car_sheet_request" data-car-id="${safeText(car.id || "")}" data-car-name="${safeText(title)}">Minta auction sheet melalui WhatsApp</a>
     </div>`;
   }
 
@@ -168,9 +168,9 @@
     const similar = [...sameModel, ...sameType, ...priceBand].slice(0, 3);
     if (!similar.length) return "";
     return `<section class="similar-stock">
-      <div class="section-heading"><div><span class="eyebrow">PILIHAN BERKAITAN</span><h2>Bandingkan unit seterusnya.</h2></div><a class="section-link" href="inventory.html">Lihat semua unit</a></div>
+      <div class="section-heading"><div><span class="eyebrow">PILIHAN BERKAITAN</span><h2>Bandingkan unit seterusnya.</h2></div><a class="section-link" href="/inventory">Lihat semua unit</a></div>
       <div class="similar-grid">${similar.map(item => {
-        const href = item.id ? `car.html?id=${encodeURIComponent(item.id)}` : `inventory.html`;
+        const href = item.id ? `/car?id=${encodeURIComponent(item.id)}` : `/inventory`;
         const state = statusInfo(item.status);
         const price = hasValidPrice(item.price) ? money(item.price) : "Harga di pengesahan";
         return `<a href="${href}" class="similar-card">
@@ -184,6 +184,8 @@
   }
 
   function render(car, allCars) {
+    document.getElementById("gradeDialog")?.remove();
+    document.querySelector(".car-mobile-cta")?.remove();
     document.getElementById("vehicleSchema")?.remove();
     document.querySelector('link[rel="canonical"]')?.remove();
     const stable = Boolean(car && requestedId && car.id);
@@ -290,7 +292,7 @@
         <div class="car-detail-actions">
           <a href="${window.IASBSite.whatsappUrl(whatsappMessage)}" data-lead-action="car_whatsapp" data-car-id="${safeText(car.id || "")}" data-car-name="${safeText(title)}" target="_blank" rel="noopener">Tanya advisor di WhatsApp</a>
           <a class="outline" href="#viewingForm">Atur viewing</a>
-          <a class="ghost" href="inventory.html">Kembali ke inventory</a>
+          <a class="ghost" href="/inventory">Kembali ke inventory</a>
         </div>
         <div class="car-spec-grid">${specs}</div>
         <details class="car-description"><summary>Butiran tambahan unit</summary>${storyBlock(car)}</details>
@@ -319,7 +321,7 @@
         <button type="submit">Hantar permintaan viewing</button>
       </form>
     </section>
-    ${evidenceStrip(car, title)}
+    ${evidenceStrip(car, title, unitUrl)}
     ${relatedRail(car, allCars)}`;
 
     try {
@@ -342,7 +344,6 @@
       if (label) label.textContent = "Enquire";
     }
 
-    document.querySelector(".car-mobile-cta")?.remove();
     const mobileCta = document.createElement("nav");
     mobileCta.className = "car-mobile-cta";
     mobileCta.setAttribute("aria-label", "Tindakan untuk unit ini");
@@ -366,21 +367,19 @@
           dialog = document.createElement("dialog");
           dialog.id = "gradeDialog";
           dialog.className = "grade-dialog";
+          dialog.setAttribute("aria-labelledby", "gradeDialogTitle");
           dialog.innerHTML = `
-            <button class="dialog-close" id="gradeDialogClose" type="button" aria-label="Tutup">×</button>
-            <span class="eyebrow">PANDUAN GRADE</span>
-            <h2>Apakah maksud gred auction?</h2>
-            <p>Setiap unit recond Izuwan dihargai berdasarkan laporan lelongan Jepun. Gred keseluruhan mencerminkan keadaan asal kenderaan:</p>
+            <button class="dialog-close" id="gradeDialogClose" style="color:var(--ink);border-color:var(--line);background:var(--paper)" type="button" aria-label="Tutup">×</button>
+            <span class="eyebrow">PANDUAN GRED</span>
+            <h2 id="gradeDialogTitle">Cara menyemak gred lelong ${safeText(car.grade)}</h2>
+            <p>Minta laporan lelong asal untuk unit ini. Semak maksud setiap angka dan huruf mengikut panduan rumah lelong yang mengeluarkan laporan.</p>
             <dl class="grade-scale">
-              <div><b>5 / 5A</b><dd>Keadaan hampir baru, mileage sangat rendah dan tiada tanda pembaikan ketara.</dd></div>
-              <div><b>4.5 / 4.5B</b><dd>Keadaan sangat baik. Huruf B bermaksud terdapat tanda kecil yang telah direkodkan (bukan kemalangan berat).</dd></div>
-              <div><b>4 / 4B</b><dd>Keadaan baik dengan penggunaan biasa. Tanda kecil kosmetik direkodkan dalam sheet.</dd></div>
-              <div><b>3.5 / 3</b><dd>Keadaan sederhana dengan lebih banyak tanda penggunaan atau pembaikan kecil.</dd></div>
-              <div><b>R / RA</b><dd>Unit dengan sejarah pembaikan kemalangan. Advisor perlu menerangkan setiap notation sebelum anda membuat keputusan.</dd></div>
+              <div><dt><b>1. Padankan unit</b></dt><dd>Adakah nombor casis pada laporan sama dengan kereta yang anda lihat? Semak tarikh dan bacaan odometer.</dd></div>
+              <div><dt><b>2. Baca catatan pemeriksa</b></dt><dd>Minta terjemahan komen dan maksud simbol pada lakaran kereta. Panel mana yang ditandakan?</dd></div>
+              <div><dt><b>3. Semak keadaan hari ini</b></dt><dd>Minta foto terkini panel tersebut. Semasa lawatan, bandingkan dengan laporan dan tanya tentang kerja pembaikan selepas lelongan.</dd></div>
             </dl>
-            <p class="fine-print">Minta auction sheet sebenar untuk unit ini melalui WhatsApp. Semak laporan asal sebelum anda membuat keputusan.</p>
             <div class="grade-dialog-actions">
-              <a class="button-whatsapp" href="${window.IASBSite.whatsappUrl(`[Car Detail Page] Hai, boleh terangkan auction sheet untuk ${title}?`)}" target="_blank" rel="noopener">Minta sheet via WhatsApp</a>
+              <a class="button-whatsapp" href="${window.IASBSite.whatsappUrl(`[Car Detail Page] Hai, boleh kongsikan laporan lelong ${title} dan terangkan gred ${car.grade} serta catatan pemeriksa? ${unitUrl}`)}" target="_blank" rel="noopener">Minta laporan di WhatsApp</a>
             </div>`;
           document.body.appendChild(dialog);
           dialog.querySelector("#gradeDialogClose").addEventListener("click", () => dialog.close());
@@ -514,16 +513,44 @@
     };
   }
 
-  window.addEventListener("iasb:data", event => {
-    const found = findCar(event.detail.inventory || []);
+  // A failed download cannot establish that a vehicle has been withdrawn.
+  let received = false;
+  function showLoadError() {
+    received = true;
+    if (document.getElementById("vehicleSchema")) return;
+    if (!requestedId) document.querySelector('meta[name="robots"]').content = "noindex, follow";
+    const message = "Hai Izuwan, boleh bantu semak butiran kereta ini?" +
+      (/^\d{1,10}$/.test(requestedId) ? " https://izuwanautomobile.com/car?id=" + requestedId : "");
+    root.innerHTML = `<div class="inventory-state" role="status">
+      <h1 style="font-size:clamp(1.5rem,4vw,2rem);margin-bottom:12px">Butiran kereta belum dapat dimuatkan</h1>
+      <p>Cuba lagi atau hubungi kami melalui WhatsApp untuk menyemak status unit.</p>
+      <button type="button" class="button button-primary" style="margin-top:16px" id="retryCarDetails">Cuba lagi</button>
+      <a href="/inventory">Lihat inventori</a>
+      <a href="${safeText(window.IASBSite.whatsappUrl(message))}" target="_blank" rel="noopener">WhatsApp Izuwan</a>
+    </div>`;
+    document.getElementById("retryCarDetails").onclick = () => location.reload();
+  }
+
+  function acceptInventory(data) {
+    received = true;
+    if (!Array.isArray(data?.inventory) || !data.inventory.length) return showLoadError();
+    const found = findCar(data.inventory);
+    const sheetMissing = window.IASBData?.sheetConfigured && data.inventorySource === "supabase";
+    const missingIds = !window.IASBData?.configured && data.inventorySource === "google-sheet" && /^\d+$/.test(requestedId);
+    if (!found.car && (sheetMissing || missingIds)) return showLoadError();
     render(found.car, found.allCars);
-  });
-  window.addEventListener("iasb:error", () => {
-    const found = findCar(fallbackCars);
-    render(found.car, found.allCars);
-  });
-  if (!window.IASBData?.configured) window.setTimeout(() => {
-    const found = findCar(fallbackCars);
-    render(found.car, found.allCars);
-  }, 120);
+  }
+
+  window.addEventListener("iasb:data", event => acceptInventory(event.detail));
+  window.addEventListener("iasb:error", showLoadError);
+  if (window.IASBData?.configured || window.IASBData?.sheetConfigured) {
+    // The shared request may have finished before this script loaded.
+    // Prefer the event when both notifications arrive to avoid a second render.
+    window.IASBSite.loadManagedData().then(
+      data => { if (!received) acceptInventory(data); },
+      () => { if (!received) showLoadError(); }
+    );
+  } else {
+    acceptInventory({ inventory: fallbackCars });
+  }
 })();

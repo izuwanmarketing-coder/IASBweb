@@ -188,7 +188,7 @@
         is_hot: false,
         auction_report: false,
         mileage_verified: false,
-        grade_verified: Boolean(clean(at(row, "grade"))),
+        grade_verified: false,
         status: status.replace(/\s+/g, " "),
         location: location || "Izuwan Automobile",
         units: 1,
@@ -221,8 +221,11 @@
         is_featured: Boolean(managed.is_featured),
         is_hot: Boolean(managed.is_hot),
         auction_report: Boolean(managed.auction_report),
-        mileage_verified: Boolean(managed.mileage_verified),
-        grade_verified: Boolean(sheetCar.grade || managed.grade_verified)
+        // A price list value alone does not verify a grade or odometer reading.
+        mileage_verified: managed.mileage_verified === true && sheetCar.mileage > 0 &&
+          sheetCar.mileage === managed.mileage,
+        grade_verified: managed.grade_verified === true && Boolean(clean(sheetCar.grade)) &&
+          clean(sheetCar.grade).toUpperCase() === clean(managed.grade).toUpperCase()
       };
     });
   }
@@ -269,8 +272,8 @@
       is_featured: Boolean(row.is_featured),
       is_hot: Boolean(row.is_hot),
       auction_report: Boolean(row.auction_report),
-      mileage_verified: Boolean(row.mileage_verified),
-      grade_verified: Boolean(row.grade_verified),
+      mileage_verified: row.mileage_verified === true,
+      grade_verified: row.grade_verified === true,
       status: row.status || "AVAILABLE",
       location: row.location || "",
       units: Number(row.units) || 1,
