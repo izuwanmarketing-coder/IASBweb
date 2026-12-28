@@ -505,15 +505,26 @@
   }
   if (choice === "yes") start();
   if (choice && page !== "/privacy") return;
+  // Keep both choices in normal flow below the hero, clear of the mobile navigation.
+  const hero = page === "/" && document.querySelector(".drive-hero");
   const note = document.createElement("aside");
   note.setAttribute("aria-label", "Pilihan analitik");
-  note.style.cssText = "background:#12171e;color:white;font:14px/1.5 system-ui;padding:16px 5%;text-align:center";
+  note.style.cssText = hero
+    ? "padding:12px var(--gutter);background:#202024;color:white;display:flex;justify-content:center;align-items:center;gap:8px 20px;flex-wrap:wrap;font:14px/1.45 var(--body,system-ui)"
+    : "background:#12171e;color:white;font:14px/1.5 system-ui;padding:16px 5%;text-align:center";
   note.innerHTML = '<span>Benarkan kuki Google Analytics untuk mengukur lawatan dan klik seperti WhatsApp? <a style="color:inherit;text-decoration:underline" href="/privacy">Privasi</a></span> ';
+  const actions = hero ? document.createElement("div") : note;
+  if (hero) {
+    actions.style.cssText = "display:flex;gap:8px";
+    note.appendChild(actions);
+  }
   for (const [value, label] of [["yes", "Benarkan"], ["no", "Tolak"]]) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
-    button.style.cssText = "margin:4px;padding:10px 14px;border:1px solid white;border-radius:8px;color:white;background:transparent;cursor:pointer";
+    button.style.cssText = hero
+      ? "min-height:44px;min-width:94px;padding:0 12px;border:1px solid #ffffff80;border-radius:5px;font:inherit;color:inherit;background:transparent;cursor:pointer"
+      : "margin:4px;padding:10px 14px;border:1px solid white;border-radius:8px;color:white;background:transparent;cursor:pointer";
     button.setAttribute("aria-pressed", String(choice === value));
     button.onclick = () => {
       try { localStorage.setItem(key, value); } catch { note.remove(); return; }
@@ -521,7 +532,8 @@
       if (value === "yes") start();
       else if (active) { window["ga-disable-" + id] = true; location.reload(); }
     };
-    note.appendChild(button);
+    actions.appendChild(button);
   }
-  document.querySelector("footer").before(note);
+  if (hero) hero.after(note);
+  else document.querySelector("footer").before(note);
 })();
