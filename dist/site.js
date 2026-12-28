@@ -409,6 +409,30 @@
 
   window.IASBSite.applyManagedData(null, [], []);
 
+  // Keep the static guide links aligned with the curated, photographed stock.
+  // The general model searches remain available if a specific unit leaves the feed.
+  const photoLinks = document.querySelectorAll("a[data-photo-unit]");
+  if (photoLinks.length) {
+    const updatePhotoLinks = data => {
+      const complete = !window.IASBData?.sheetConfigured || data?.inventorySource === "google-sheet";
+      const rows = complete && Array.isArray(data?.inventory) ? data.inventory : [];
+      photoLinks.forEach(link => {
+        const id = new URL(link.href).searchParams.get("id");
+        const matches = rows.filter(car => car && String(car.id) === id);
+        const car = matches[0];
+        const eligible = matches.length === 1 && car.is_active !== false &&
+          ["AVAILABLE", "READY STOCK"].includes(String(car.status).trim().toUpperCase()) &&
+          [car.brand, car.model, car.year].join(" ") === link.dataset.photoUnit &&
+          [car.image_url, ...(Array.isArray(car.gallery_urls) ? car.gallery_urls : [])]
+            .some(src => typeof src === "string" && src.trim());
+        if (!eligible) link.remove();
+      });
+    };
+    window.addEventListener("iasb:data", event => updatePhotoLinks(event.detail));
+    window.addEventListener("iasb:error", () => updatePhotoLinks(null));
+    if (!window.IASBData?.configured && !window.IASBData?.sheetConfigured) updatePhotoLinks(null);
+  }
+
   /* Share a single request with homepage consumers; late subscribers can use
      the same promise instead of missing iasb:data or fetching everything twice. */
   let managedDataRequest = null;
