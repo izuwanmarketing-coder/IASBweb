@@ -465,7 +465,7 @@
     function safeRoute(u) {
       if (!u.search) return true;
       return (/^\/car(?:\.html)?$/.test(u.pathname) && /^\?id=\d{1,10}$/.test(u.search))
-        || (/^\/inventory(?:\.html)?$/.test(u.pathname) && /^\?search=(Alphard|Vellfire|Harrier|Prado)$/.test(u.search));
+        || (/^\/inventory(?:\.html)?$/.test(u.pathname) && /^\?search=(Alphard|Vellfire|Harrier|Prado|GR86|Civic(?:%20|\+)(?:FL1|Type(?:%20|\+)R))$/.test(u.search));
     }
     if (!safeRoute(location) || (document.referrer && !safeRoute(new URL(document.referrer)))) return;
     active = true;
