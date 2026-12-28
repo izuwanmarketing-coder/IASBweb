@@ -115,7 +115,7 @@
     if (!photos.length) {
       return `<div class="car-detail-placeholder"><span>IA</span><p>Foto unit sedang dikemas kini.<br>Minta set foto sebenar daripada advisor.</p></div>`;
     }
-    return `<button class="car-main-image-button" id="openCarImage" type="button" aria-label="Buka galeri ${safeText(title)} dalam skrin penuh">
+    return `<button class="car-main-image-button" style="position:relative" id="openCarImage" type="button" aria-label="Buka galeri ${safeText(title)} dalam skrin penuh">
         <img class="car-main-image" id="carMainImage" fetchpriority="high" src="${safeText(photos[0])}" alt="${safeText(title)}, gambar 1 daripada ${photos.length}">
         <span class="car-image-expand">Lihat gambar penuh</span>
       </button>
