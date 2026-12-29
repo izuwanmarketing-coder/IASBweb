@@ -264,7 +264,7 @@
     });
   }
 
-  /* Showroom open-now status (MY time) */
+  /* The KL clock shows regular hours only. Holiday exceptions require confirmation. */
   function updateHours() {
     const target = $("openStatus");
     if (!target) return;
@@ -272,9 +272,9 @@
     const hour = Number(parts.find(part => part.type === "hour")?.value || 0);
     const minute = Number(parts.find(part => part.type === "minute")?.value || 0);
     const total = hour * 60 + minute;
-    const open = total >= 540 && total < 1140;
-    target.textContent = open ? "Open Now" : total < 540 ? "Opens at 9:00 AM" : "Opens tomorrow at 9:00 AM";
-    target.closest(".hours")?.classList.toggle("closed", !open);
+    const withinHours = total >= 540 && total < 1140;
+    target.textContent = withinHours ? "Dalam waktu operasi biasa" : "Di luar waktu operasi biasa";
+    target.closest(".hours")?.classList.toggle("closed", !withinHours);
   }
   updateHours();
 })();
