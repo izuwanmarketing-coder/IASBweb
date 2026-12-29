@@ -119,7 +119,7 @@
         <img class="car-main-image" id="carMainImage" fetchpriority="high" src="${safeText(photos[0])}" alt="${safeText(title)}, gambar 1 daripada ${photos.length}">
         <span class="car-image-expand">Lihat gambar penuh</span>
       </button>
-      ${photos.length > 1 ? `<div class="car-thumbs" aria-label="Pilihan gambar">${photos.map((src, index) => `<button type="button" data-car-thumb-index="${index}" aria-pressed="${index === 0}" class="${index === 0 ? "active" : ""}" aria-label="Lihat gambar ${index + 1} daripada ${photos.length}"><img src="${safeText(src)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}`;
+      ${photos.length > 1 ? `<div class="car-thumbs" aria-label="Pilihan gambar">${photos.map((src, index) => `<button type="button" data-car-thumb-index="${index}" aria-pressed="${index === 0}" class="${index === 0 ? "active" : ""}" aria-label="Lihat gambar ${index + 1} daripada ${photos.length}"><img ${index === 0 ? "src" : "data-src"}="${safeText(src)}" alt="" loading="lazy" fetchpriority="low"></button>`).join("")}</div>` : ""}`;
   }
 
   function storyBlock(car) {
@@ -183,7 +183,10 @@
     </section>`;
   }
 
+  let thumbnailObserver;
   function render(car, allCars) {
+    thumbnailObserver?.disconnect();
+    thumbnailObserver = null;
     document.getElementById("gradeDialog")?.remove();
     document.querySelector(".car-mobile-cta")?.remove();
     document.getElementById("vehicleSchema")?.remove();
@@ -490,7 +493,33 @@
       }, 180);
     };
 
-    document.querySelectorAll("[data-car-thumb-index]").forEach(button => button.addEventListener("click", () => updateGallery(Number(button.dataset.carThumbIndex))));
+    // Native lazy loading can fetch the entire horizontal strip at once.
+    // Keep one 76px thumbnail and its 8px gap ahead of each edge.
+    const strip = root.querySelector(".car-thumbs");
+    const loadThumbnail = button => {
+      const image = button.querySelector("img[data-src]");
+      if (!image) return;
+      image.src = image.dataset.src;
+      image.removeAttribute("data-src");
+    };
+    if (strip && typeof window.IntersectionObserver === "function") {
+      thumbnailObserver = new IntersectionObserver((entries, observer) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || !entry.target.isConnected) continue;
+          loadThumbnail(entry.target);
+          observer.unobserve(entry.target);
+        }
+      }, { root: strip, rootMargin: "0px 84px" });
+    }
+    strip?.querySelectorAll("[data-car-thumb-index]").forEach(button => {
+      if (thumbnailObserver) thumbnailObserver.observe(button);
+      else loadThumbnail(button);
+      button.addEventListener("focus", () => loadThumbnail(button), { once: true });
+      button.addEventListener("click", () => {
+        loadThumbnail(button);
+        updateGallery(Number(button.dataset.carThumbIndex));
+      });
+    });
     const openCarImage = document.getElementById("openCarImage");
     if (openCarImage) openCarImage.onclick = openGallery;
     const closeBtn = document.getElementById("carImageClose");
