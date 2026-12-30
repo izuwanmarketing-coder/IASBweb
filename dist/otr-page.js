@@ -255,7 +255,9 @@ Balance downpayment: ${$("otrBalance").textContent}
     showToast("Quotation PDF disimpan");
   }
 
+  const editedFees = new Set();
   fieldIds.forEach(id => $(id).addEventListener("input", () => {
+    if (id === "otrProcessing" || id === "otrRegistration") editedFees.add(id);
     calculate();
     updateExportState();
   }));
@@ -276,22 +278,25 @@ Balance downpayment: ${$("otrBalance").textContent}
   });
   $("printQuotationButton").addEventListener("click", saveQuotationPdf);
 
-  window.addEventListener("iasb:data", event => {
-    const settings = event.detail.settings;
-    salesmen = event.detail.salesmen || [];
+  // The site may finish loading settings before this script, or after a buyer starts typing.
+  function applyQuoteSettings({ settings, salesmen: people }) {
     if (settings) {
-      $("otrProcessing").value = Number(settings.processing_fee) || 0;
-      $("otrRegistration").value = Number(settings.registration_fee) || 0;
+      if (!editedFees.has("otrProcessing")) $("otrProcessing").value = Number(settings.processing_fee) || 0;
+      if (!editedFees.has("otrRegistration")) $("otrRegistration").value = Number(settings.registration_fee) || 0;
     }
-    if (salesmen.length) {
-      $("salesmanSelect").innerHTML = salesmen.map(person =>
-        `<option value="${person.whatsapp}">${person.name}${person.branch ? ` · ${person.branch}` : ""}</option>`
-      ).join("");
-      $("salesmanField").classList.remove("hidden");
-    }
+    salesmen = people || [];
+    const select = $("salesmanSelect");
+    const previous = select.value;
+    select.replaceChildren(...salesmen.map(person =>
+      new Option(person.name + (person.branch ? " · " + person.branch : ""), person.whatsapp)
+    ));
+    if (previous && salesmen.some(person => String(person.whatsapp) === previous)) select.value = previous;
+    $("salesmanField").classList.toggle("hidden", !salesmen.length);
     calculate();
     updateExportState();
-  });
+  }
+  window.addEventListener("iasb:data", event => applyQuoteSettings(event.detail));
+  if (window.IASBSite?.settings || window.IASBSite?.salesmen?.length) applyQuoteSettings(window.IASBSite);
 
   const params = new URLSearchParams(location.search);
   if (params.has("price")) {

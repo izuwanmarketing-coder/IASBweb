@@ -100,7 +100,11 @@ Tempoh: ${current.years} tahun
     setTimeout(() => toast.classList.remove("show"), 1800);
   }
 
-  fields.forEach(id => $(id).addEventListener("input", calculate));
+  const editedSettings = new Set();
+  fields.forEach(id => $(id).addEventListener("input", () => {
+    if (id === "dsr" || id === "interest") editedSettings.add(id);
+    calculate();
+  }));
   document.querySelector(".input-panel")?.addEventListener("submit", event => event.preventDefault());
   document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => {
     mode = button.dataset.mode;
@@ -150,13 +154,15 @@ Tempoh: ${current.years} tahun
     window.open(window.IASBSite.whatsappUrl(summary()), "_blank", "noopener");
   });
 
-  window.addEventListener("iasb:data", event => {
-    const settings = event.detail.settings;
+  // Reuse settings already read by the site and preserve any buyer edits on a slow response.
+  function applyCalculatorSettings(settings) {
     if (!settings) return;
-    $("interest").value = Number(settings.default_interest) || 3.2;
-    $("dsr").value = Number(settings.default_dsr) || 60;
+    if (!editedSettings.has("interest")) $("interest").value = Number(settings.default_interest) || 3.2;
+    if (!editedSettings.has("dsr")) $("dsr").value = Number(settings.default_dsr) || 60;
     calculate();
-  });
+  }
+  window.addEventListener("iasb:data", event => applyCalculatorSettings(event.detail.settings));
+  applyCalculatorSettings(window.IASBSite?.settings);
 
   const params = new URLSearchParams(location.search);
   if (params.has("price")) {
