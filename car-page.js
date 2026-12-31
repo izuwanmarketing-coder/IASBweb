@@ -190,17 +190,18 @@
     document.getElementById("gradeDialog")?.remove();
     document.querySelector(".car-mobile-cta")?.remove();
     document.getElementById("vehicleSchema")?.remove();
-    document.querySelector('link[rel="canonical"]')?.remove();
+    const canonical = document.querySelector('link[rel="canonical"]');
     const stable = Boolean(car && requestedId && car.id);
+    if (!stable) canonical?.remove();
     document.querySelector('meta[name="robots"]').content = stable ? "index, follow" : "noindex, follow";
     if (!car) return notFound();
     const origin = "https://izuwanautomobile.com";
     const unitUrl = stable ? origin + "/car?id=" + encodeURIComponent(car.id) : origin + "/inventory";
-    if (stable) {
-      const canonical = document.createElement("link");
-      canonical.rel = "canonical";
-      canonical.href = unitUrl;
-      document.head.appendChild(canonical);
+    if (stable && canonical?.href !== unitUrl) {
+      const link = canonical || document.createElement("link");
+      link.rel = "canonical";
+      link.href = unitUrl;
+      if (!canonical) document.head.appendChild(link);
     }
     const detailLine = [car.year, car.grade, car.variant].filter(Boolean).join(" · ") || "Japan reconditioned unit";
     const title = `${car.brand || ""} ${car.model || ""}`.trim() || "Izuwan ready stock";

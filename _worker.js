@@ -200,6 +200,24 @@ async function inventoryResponse(env) {
   }
 }
 
+// Identify a managed detail URL before the stock request finishes. Sheet aliases
+// and position-based links still need the browser to resolve the actual unit.
+async function vehiclePage(request, env, params) {
+  const response = await env.ASSETS.fetch(request);
+  const ids = params.getAll("id");
+  if (ids.length !== 1 || !/^[1-9]\d{0,9}$/.test(ids[0]) || params.has("source") ||
+      response.status !== 200 || !/^text\/html\b/i.test(response.headers.get("Content-Type") || "") ||
+      typeof HTMLRewriter === "undefined") return response;
+
+  const unitUrl = "https://izuwanautomobile.com/car?id=" + ids[0];
+  return new HTMLRewriter().on('head meta[property="og:url"]', {
+    element(meta) {
+      meta.setAttribute("content", unitUrl);
+      meta.before(`<link rel="canonical" href="${unitUrl}">`, { html: true });
+    }
+  }).transform(response);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -208,6 +226,9 @@ export default {
     }
     if (url.pathname === "/api/inventory-sheet" && request.method === "GET") {
       return inventoryResponse(env);
+    }
+    if (url.pathname === "/car" && request.method === "GET") {
+      return vehiclePage(request, env, url.searchParams);
     }
     return env.ASSETS.fetch(request);
   }
